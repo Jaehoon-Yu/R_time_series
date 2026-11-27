@@ -45,4 +45,69 @@ for (bad in list(0, -1, 1.5, NA_real_, Inf, numeric(0), c(1, 2),
 expect_error(double_cusum_tree(matrix(0, 2, 3), 1, trim = 1))
 expect_error(double_cusum_tree(panel, 1, trim = -1))
 expect_error(double_cusum_tree(matrix(c(0, NA), 1), 1))
-cat("All initial Double CUSUM tree draft tests passed.\n")
+# Independent direct means and depth-first traversal check the whole tree.
+source("tests/helpers/reference_candidates.R")
+source("R/estimate_residual_scale.R")
+reference_tree <- function(x, height, trim) {
+  visit <- function(start, end, level) {
+    nt <- end - start + 1L
+    if (level > height || nt < 2L * trim + 2L) return(NULL)
+    candidates <- reference_candidates(x[, start:end, drop = FALSE])
+    candidates <- candidates[candidates$split > trim &
+                             candidates$split < nt - trim, ]
+    winner <- candidates[order(-candidates$statistic,
+                                candidates$split, candidates$m)[1L], ]
+    split <- as.integer(start + winner$split - 1L)
+    node <- data.frame(level = level, start = start, split = split, end = end,
+                       statistic = winner$statistic, m = winner$m)
+    rbind(node, visit(start, split, level + 1L),
+          visit(split + 1L, end, level + 1L))
+  }
+  visit(1L, ncol(x), 1L)
+}
+ordered_nodes <- function(nodes) {
+  nodes <- nodes[order(nodes$level, nodes$start), ]
+  rownames(nodes) <- NULL
+  nodes
+}
+# Reuse the irregular panel from the trim checks, including a one-row case.
+mixed <- rbind(c(1, -2, 0, 5, 4, 7, 2, -6, 9, 3),
+               c(3, 1, -1, 0, 2, 1, 8, 4, -3, 6),
+               c(-4, -3, -5, -1, 1, 2, 7, -2, 0, 5))
+checked <- 0L
+max_difference <- 0
+for (x in list(mixed, mixed[1L, , drop = FALSE])) {
+  for (height in 1:3) for (trim in 0:2) {
+    expected <- ordered_nodes(reference_tree(x, height, trim))
+    actual <- double_cusum_tree(x, height, trim)
+    nodes <- ordered_nodes(actual$nodes)
+    fields <- c("level", "start", "split", "end", "m")
+    stopifnot(identical(nodes[, fields], expected[, fields]),
+              identical(actual$change_points, sort(expected$split)))
+    difference <- max(abs(nodes$statistic - expected$statistic))
+    stopifnot(difference < 1e-12)
+    max_difference <- max(max_difference, difference)
+
+    # Direct segment means also check the connection to residual scaling.
+    residuals <- x
+    bounds <- c(0L, sort(expected$split), ncol(x))
+    for (i in seq_len(length(bounds) - 1L)) {
+      columns <- seq.int(bounds[i] + 1L, bounds[i + 1L])
+      for (j in seq_len(nrow(x))) {
+        residuals[j, columns] <- x[j, columns] - mean(x[j, columns])
+      }
+    }
+    centered <- center_by_segments(x, actual$change_points)
+    expected_scale <- apply(residuals, 1L, function(row) {
+      max(sqrt(sum((row - mean(row))^2) / (length(row) - 1L)),
+          1.4826 * median(abs(row - median(row))), 0.01)
+    })
+    stopifnot(isTRUE(all.equal(centered, residuals, tolerance = 1e-12)),
+              isTRUE(all.equal(estimate_residual_scale(centered),
+                               expected_scale, tolerance = 1e-12)))
+    checked <- checked + 1L
+  }
+}
+cat("All initial Double CUSUM tree tests passed:", checked,
+    "independent tree/residual comparisons; max score difference",
+    format(max_difference, digits = 16), "\n")
