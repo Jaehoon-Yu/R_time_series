@@ -24,4 +24,11 @@ scores <- cusum_panel(x, scale = prepared$scale)
 stopifnot(isTRUE(all.equal(unname(scores[, 2]),
                           c(-4/1.4826, -8/2.9652, 0), tolerance = 1e-12)),
           all(cusum_panel(prepared$residuals, scale = prepared$scale)[, 2] == 0))
-cat("All Double CUSUM preparation draft tests passed.\n")
+# Reuse the existing two-child tree example to catch lost height/trim arguments.
+branch <- c(8, 0, 0, 0, 0, 20, 20, 20, 20, 28)
+both <- prepare_double_cusum(rbind(branch, branch), height = 2, trim = 1)
+expected <- matrix(rep(c(4, -4, 0, 0, 0, 0, 0, 0, -4, 4), each = 2), nrow = 2)
+stopifnot(identical(both$initial_tree$change_points, c(2L, 5L, 8L)),
+          identical(unname(both$residuals), expected),
+          isTRUE(all.equal(unname(both$scale), rep(8/3, 2), tolerance = 1e-12)))
+cat("All Double CUSUM preparation tests passed.\n")
