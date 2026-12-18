@@ -6,6 +6,7 @@ source("R/double_cusum_scan.R")
 source("R/double_cusum_tree.R")
 source("R/prepare_double_cusum.R")
 source("R/double_cusum_decision.R")
+source("R/threshold_from_maxima.R")
 source("R/double_cusum_segment.R")
 
 # 두 시계열을 한 번에 넣음. 첫 행만 중간에 평균이 올라감.
@@ -42,12 +43,14 @@ extended_panel <- cbind(c(100, -100), panel, c(-100, 100))
 print(double_cusum_scan(extended_panel, start = 2, end = 5))
 # 점수는 그대로이고, 후보는 원래 자료의 세 번째 값 뒤인 3으로 나옴.
 
-# 기준값 3은 이 예제의 비교 규칙을 확인하려고 직접 정한 값임.
-print(double_cusum_decision(panel, threshold = 3))
+# 최대 점수 0, 1, 2, 6은 계산 설명용 숫자임. 실제 모의 자료에서 구한 값은 아님.
+# 큰 쪽 25%를 남기는 위치는 2와 6 사이의 1/4 지점이므로 기준값은 3임.
+threshold <- threshold_from_maxima(c(0, 1, 2, 6), q = 0.25)
+print(double_cusum_decision(panel, threshold = threshold))
 # 약 3.464가 3보다 크므로 TRUE와 위치 2를 돌려줌.
 print(double_cusum_decision(matrix(3, 2, 4), threshold = 0))
 # 값이 일정하면 점수가 0이라 FALSE가 나옴. NA는 선택한 위치가 없다는 뜻임.
-# 실제 자료에 맞는 기준값을 자동으로 구하는 기능은 아직 없음.
+# 실제 모의 자료를 만들고 최대 점수를 모으는 부분은 아직 없음.
 
 # 행별 점수를 나누는 값을 모든 구간에 똑같이 전달함.
 two_changes <- rbind(c(0, 0, 4, 4, 10, 10), c(0, 0, 4, 4, 10, 10))
