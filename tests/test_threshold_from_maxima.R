@@ -16,6 +16,37 @@ stopifnot(identical(threshold_from_maxima(maxima, q = 0.25), 5),
           identical(threshold_from_maxima(2L), 2),
           identical(maxima, original))
 
+# R의 분위수 함수를 쓰지 않고 정렬한 두 값 사이에서 직접 계산함.
+# type 7: https://stat.ethz.ch/R-manual/R-devel/library/stats/html/quantile.html
+reference_threshold <- function(values, q) {
+  ordered <- sort(as.double(values))
+  position <- 1 + (length(ordered) - 1) * (1 - q)
+  lower <- floor(position)
+  upper <- ceiling(position)
+  fraction <- position - lower
+  (1 - fraction) * ordered[lower] + fraction * ordered[upper]
+}
+# 기존 손계산과 양끝, 값 한 개로 비교 계산 자체를 먼저 확인함.
+stopifnot(reference_threshold(maxima, 0.25) == 5,
+          reference_threshold(maxima, 0) == 8,
+          reference_threshold(maxima, 1) == 1,
+          reference_threshold(2, 0.01) == 2)
+
+# 정렬하면 0,2,2,7,11임. 중복된 2도 각각 하나의 점수로 남겨야 함.
+# 위치 2.5에서는 2, 위치 3.5에서는 (2+7)/2 = 4.5가 나옴.
+# 기본 q=.01의 위치는 4.96이므로 7 + .96*(11-7) = 10.84임.
+tied <- c(11, 0, 2, 2, 7)
+tail_fractions <- c(0.625, 0.375, 0.01)
+hand_values <- c(2, 4.5, 10.84)
+for (i in seq_along(tail_fractions)) {
+  reference <- reference_threshold(tied, tail_fractions[i])
+  actual <- threshold_from_maxima(tied, q = tail_fractions[i])
+  stopifnot(isTRUE(all.equal(reference, hand_values[i], tolerance = 1e-12)),
+            isTRUE(all.equal(actual, reference, tolerance = 1e-12)))
+}
+stopifnot(isTRUE(all.equal(threshold_from_maxima(tied), hand_values[3],
+                          tolerance = 1e-12)))
+
 # The scalar can be passed to the existing decision function after scaling.
 # A score equal to the selected threshold must still be rejected.
 panel <- rbind(c(0, 0, 4, 4), c(0, 0, 4, 4))
@@ -40,4 +71,4 @@ for (bad in list(numeric(0), NULL, -0.1, 1.1, NA, Inf, NaN,
                      error = function(e) TRUE)
   stopifnot(caught)
 }
-cat("All threshold-from-maxima draft tests passed.\n")
+cat("All threshold-from-maxima tests passed, including independent interpolation.\n")
