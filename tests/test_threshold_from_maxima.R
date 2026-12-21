@@ -65,13 +65,32 @@ stopifnot(identical(tied, original_tied),
 # The scalar can be passed to the existing decision function after scaling.
 # A score equal to the selected threshold must still be rejected.
 panel <- rbind(c(0, 0, 4, 4), c(0, 0, 4, 4))
-cutoff <- threshold_from_maxima(c(0.5, 1, 1.5, 2), q = 0.5)
+decision_maxima <- c(0.5, 1, 1.5, 2)
+cutoff <- threshold_from_maxima(decision_maxima, q = 0.5)
 accepted <- double_cusum_decision(panel, cutoff, scale = c(2, 2))
 equal <- double_cusum_decision(panel,
-  threshold_from_maxima(c(0.5, 1, 1.5, 2), q = 0), scale = c(2, 2))
+  threshold_from_maxima(decision_maxima, q = 0), scale = c(2, 2))
 stopifnot(cutoff == 1.25, accepted$statistic == 2,
           isTRUE(accepted$exceeds_threshold), accepted$split == 2L,
           identical(equal$exceeds_threshold, FALSE), is.na(equal$split))
+
+# scale을 고정해 점수와 기준값의 단위를 함께 바꿈. scale 재추정 검사는 아님.
+for (multiplier in c(0.5, 3)) {
+  scaled <- double_cusum_decision(multiplier * panel,
+    threshold_from_maxima(multiplier * decision_maxima, q = 0.5),
+    scale = c(2, 2))
+  scaled_equal <- double_cusum_decision(multiplier * panel,
+    threshold_from_maxima(multiplier * decision_maxima, q = 0),
+    scale = c(2, 2))
+  stopifnot(scaled$statistic == multiplier * accepted$statistic,
+            scaled$threshold == multiplier * accepted$threshold,
+            identical(scaled$exceeds_threshold, accepted$exceeds_threshold),
+            identical(scaled$split, accepted$split),
+            identical(scaled$m, accepted$m),
+            scaled_equal$statistic == scaled_equal$threshold,
+            identical(scaled_equal$exceeds_threshold, FALSE),
+            is.na(scaled_equal$split), is.na(scaled_equal$m))
+}
 
 # A matrix of all split scores is not one maximum per replicate.
 for (bad in list(numeric(0), NULL, -1, c(1, NA), Inf, NaN, TRUE,
