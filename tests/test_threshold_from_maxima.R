@@ -36,6 +36,7 @@ stopifnot(reference_threshold(maxima, 0.25) == 5,
 # 위치 2.5에서는 2, 위치 3.5에서는 (2+7)/2 = 4.5가 나옴.
 # 기본 q=.01의 위치는 4.96이므로 7 + .96*(11-7) = 10.84임.
 tied <- c(11, 0, 2, 2, 7)
+original_tied <- tied
 tail_fractions <- c(0.625, 0.375, 0.01)
 hand_values <- c(2, 4.5, 10.84)
 for (i in seq_along(tail_fractions)) {
@@ -43,8 +44,22 @@ for (i in seq_along(tail_fractions)) {
   actual <- threshold_from_maxima(tied, q = tail_fractions[i])
   stopifnot(isTRUE(all.equal(reference, hand_values[i], tolerance = 1e-12)),
             isTRUE(all.equal(actual, reference, tolerance = 1e-12)))
+
+  # 모의 자료별 최대 점수의 나열 순서만 바꿈. 시계열의 시간 순서는 아님.
+  for (reordered in list(rev(tied), tied[c(2, 5, 1, 3, 4)])) {
+    stopifnot(isTRUE(all.equal(
+      threshold_from_maxima(reordered, q = tail_fractions[i]),
+      reference, tolerance = 1e-12)))
+  }
+  # 최대 점수의 단위를 함께 바꾸면 기준값도 같은 배수로 바뀌어야 함.
+  for (multiplier in c(0.5, 3)) {
+    stopifnot(isTRUE(all.equal(
+      threshold_from_maxima(multiplier * tied, q = tail_fractions[i]),
+      multiplier * reference, tolerance = 1e-12)))
+  }
 }
-stopifnot(isTRUE(all.equal(threshold_from_maxima(tied), hand_values[3],
+stopifnot(identical(tied, original_tied),
+          isTRUE(all.equal(threshold_from_maxima(tied), hand_values[3],
                           tolerance = 1e-12)))
 
 # The scalar can be passed to the existing decision function after scaling.
