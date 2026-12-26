@@ -1,15 +1,33 @@
 source("R/circular_block_indices.R")
 
-# 4,5,1,2와 2,3,4를 붙인 뒤 앞의 6개만 남김.
-indices <- circular_block_indices(5, c(4, 2), c(4, 3), size = 6)
-stopifnot(identical(indices, c(4L, 5L, 1L, 2L, 2L, 3L)),
-          identical(circular_block_indices(5, c(4, 2), c(4, 3)),
-                    c(4L, 5L, 1L, 2L, 2L, 3L, 4L)),
-          identical(circular_block_indices(5, c(4, 2), c(4, 3), 2),
-                    c(4L, 5L)),
-          identical(circular_block_indices(3, 3, 8),
-                    c(3L, 1L, 2L, 3L, 1L, 2L, 3L, 1L)),
-          identical(circular_block_indices(1, 1, 3), rep(1L, 3)))
+# 공개 코드처럼 1부터 n까지 실제로 반복해 놓고 필요한 부분을 꺼냄.
+# 나머지 연산을 쓰는 함수와 따로 비교함. 작은 예제의 양의 길이에만 씀.
+# https://github.com/cran/hdbinseg/blob/1.0.3/R/dcbs.R#L315-L330
+reference_indices <- function(n, starts, block_lengths,
+                              size = sum(block_lengths)) {
+  blocks <- lapply(seq_along(starts), function(i) {
+    repeated <- rep(seq_len(n), 1 + ceiling(block_lengths[i] / n))
+    repeated[seq.int(starts[i], length.out = block_lengths[i])]
+  })
+  unlist(blocks, use.names = FALSE)[seq_len(size)]
+}
+
+# 기존 손계산을 유지해 두 계산이 함께 틀리는 경우도 확인함.
+cases <- list(
+  list(args = list(5, c(4, 2), c(4, 3), 6),
+       expected = c(4L, 5L, 1L, 2L, 2L, 3L)),
+  list(args = list(5, c(4, 2), c(4, 3)),
+       expected = c(4L, 5L, 1L, 2L, 2L, 3L, 4L)),
+  list(args = list(5, c(4, 2), c(4, 3), 2), expected = c(4L, 5L)),
+  list(args = list(3, 3, 8), expected = c(3L, 1L, 2L, 3L, 1L, 2L, 3L, 1L)),
+  list(args = list(1, 1, 3), expected = rep(1L, 3)))
+for (case in cases) {
+  actual <- do.call(circular_block_indices, case$args)
+  reference <- do.call(reference_indices, case$args)
+  stopifnot(identical(actual, case$expected),
+            identical(reference, case$expected))
+}
+indices <- do.call(circular_block_indices, cases[[1]]$args)
 
 # 같은 시간 번호를 두 행에 함께 적용하면 행 사이의 짝이 유지됨.
 panel <- rbind(1:5, 10 * (1:5))
