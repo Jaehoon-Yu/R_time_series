@@ -17,6 +17,25 @@ one_column <- resample_circular_blocks(panel, 4, 1)
 stopifnot(identical(one_row$sampled, expected[1, , drop = FALSE]),
           identical(one_column$sampled, matrix(c(4, 40), ncol = 1)))
 
+# 번호 함수를 쓰지 않고 실제 열 묶음을 붙여 전체 결과와 비교함.
+# 같은 값의 정수 자료와 실수 자료에서 이름과 원자료도 유지되는지 확인함.
+for (storage_type in c("double", "integer")) {
+  named_panel <- panel
+  storage.mode(named_panel) <- storage_type
+  dimnames(named_panel) <- list(c("a", "b"), paste0("t", 1:5))
+  named_original <- named_panel
+  joined <- cbind(named_panel[, 4:5, drop = FALSE],
+                  named_panel[, 1:2, drop = FALSE],
+                  named_panel[, 2:4, drop = FALSE])
+  full <- resample_circular_blocks(named_panel, c(4, 2), c(4, 3))
+  trimmed <- resample_circular_blocks(named_panel, c(4, 2), c(4, 3), 6)
+  stopifnot(identical(full$sampled, joined),
+            identical(full$indices, c(4L, 5L, 1L, 2L, 2L, 3L, 4L)),
+            identical(trimmed$sampled, joined[, 1:6, drop = FALSE]),
+            identical(trimmed$indices, result$indices),
+            identical(named_panel, named_original))
+}
+
 for (bad_x in list(1:5, as.data.frame(panel), matrix(numeric(0), 0, 5),
                    matrix(numeric(0), 2, 0), matrix(NA_real_), matrix(Inf),
                    matrix(TRUE), matrix("1"), matrix(1 + 1i))) {
